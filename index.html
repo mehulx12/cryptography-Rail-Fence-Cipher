@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rail Fence Cipher — Web Project</title>
+  <style>
+    :root{--bg:#0f172a;--card:#0b1220;--muted:#9aa4b2;--accent:#7c3aed;--glass: rgba(255,255,255,0.03)}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,#071124 0%, #071a2a 100%);color:#e6eef8;display:flex;align-items:center;justify-content:center;padding:32px}
+    .wrap{width:100%;max-width:960px}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    main{background:var(--card);border-radius:12px;padding:20px;box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    .panel{background:var(--glass);padding:14px;border-radius:10px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    textarea,input[type='number']{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;resize:vertical}
+    .controls{display:flex;gap:8px;align-items:center;margin-top:8px}
+    button{background:var(--accent);border:0;padding:10px 12px;border-radius:8px;color:white;cursor:pointer}
+    button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+    .small{font-size:13px;color:var(--muted)}
+    .stat{font-weight:600}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    .rail-visual{margin-top:10px;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;overflow:auto}
+    pre{white-space:pre-wrap;word-break:break-word}
+    .row{display:flex;gap:8px;align-items:center}
+    .copy{margin-left:auto}
+    @media (max-width:880px){.grid{grid-template-columns:1fr;}.panel{margin-bottom:8px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Rail Fence Cipher — Encrypt & Decrypt (Web Project)</h1>
+    </header>
+
+    <main>
+      <div class="grid">
+        <section class="panel">
+          <label for="inputText">Input text</label>
+          <textarea id="inputText" rows="8" placeholder="Enter plaintext (for encrypt) or ciphertext (for decrypt)"></textarea>
+
+          <div style="display:flex;gap:12px;margin-top:10px;align-items:center">
+            <div style="flex:1">
+              <label for="rails">Rails (number)</label>
+              <input id="rails" type="number" min="2" max="20" value="3" />
+            </div>
+
+            <div>
+              <label>Mode</label>
+              <div class="row" style="margin-top:6px">
+                <label style="display:flex;align-items:center;gap:8px"><input type="radio" name="mode" value="encrypt" checked /> Encrypt</label>
+                <label style="display:flex;align-items:center;gap:8px"><input type="radio" name="mode" value="decrypt" /> Decrypt</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button id="processBtn">Run</button>
+            <button class="secondary" id="clearBtn">Clear</button>
+            <div class="copy small" id="status">Ready</div>
+          </div>
+
+          <div style="margin-top:12px" class="rail-visual">
+            <label class="small">Rail visualization (zig-zag pattern)</label>
+            <pre id="visual"></pre>
+          </div>
+        </section>
+
+        <aside class="panel">
+          <label for="outputText">Output</label>
+          <textarea id="outputText" rows="14" readonly placeholder="Result will appear here"></textarea>
+
+          <div class="controls" style="margin-top:10px">
+            <button id="copyOut">Copy</button>
+            <button id="downloadOut" class="secondary">Download .txt</button>
+          </div>
+
+          <div style="margin-top:12px">
+            <div class="small">Status</div>
+            <div style="display:flex;gap:12px;margin-top:6px">
+              <div><div class="small">Input length</div><div class="stat" id="lenIn">0</div></div>
+              <div><div class="small">Output length</div><div class="stat" id="lenOut">0</div></div>
+            </div>
+          </div>
+
+          <footer>
+            <strong>How it works</strong>
+            <p class="small">Rail Fence arranges characters in a zig-zag across N rails then reads row-by-row to form ciphertext. Decryption reconstructs the zig-zag and reads across to recover plaintext.</p>
+          </footer>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // ---------------- Helper functions ----------------
+    function railFenceEncrypt(plain, rails) {
+      if (rails <= 1) return plain;
+      const arr = Array.from({length: rails}, () => []);
+      let row = 0, dir = 1;
+      for (const ch of plain) {
+        arr[row].push(ch);
+        row += dir;
+        if (row === rails - 1) dir = -1;
+        else if (row === 0) dir = 1;
+      }
+      return arr.map(r => r.join('')).join('');
+    }
+
+    function railFenceDecrypt(cipher, rails) {
+      if (rails <= 1) return cipher;
+      const len = cipher.length;
+      const pattern = Array.from({length: rails}, () => Array(len).fill(false));
+      let row = 0, dir = 1;
+      for (let i = 0; i < len; i++){
+        pattern[row][i] = true;
+        row += dir;
+        if (row === rails -1) dir = -1;
+        else if (row === 0) dir = 1;
+      }
+      const resultMatrix = Array.from({length: rails}, () => Array(len).fill('\0'));
+      let idx = 0;
+      for (let r=0;r<rails;r++){
+        for (let c=0;c<len;c++){
+          if (pattern[r][c]){
+            resultMatrix[r][c] = cipher[idx++] || '\0';
+          }
+        }
+      }
+      let out = '';
+      row = 0; dir = 1;
+      for (let i=0;i<len;i++){
+        out += resultMatrix[row][i];
+        row += dir;
+        if (row === rails -1) dir = -1;
+        else if (row === 0) dir = 1;
+      }
+      return out;
+    }
+
+    function makeVisualization(text, rails){
+      if (!text) return '';
+      const len = text.length;
+      const grid = Array.from({length: rails}, () => Array(len).fill(' '));
+      let row=0, dir=1;
+      for (let i=0;i<len;i++){
+        grid[row][i] = '*';
+        row += dir;
+        if (row === rails-1) dir = -1;
+        else if (row === 0) dir = 1;
+      }
+      return grid.map(r => r.join('')).join('\n');
+    }
+
+    // ---------------- UI wiring ----------------
+    const inputText = document.getElementById('inputText');
+    const outputText = document.getElementById('outputText');
+    const processBtn = document.getElementById('processBtn');
+    const copyOut = document.getElementById('copyOut');
+    const lenIn = document.getElementById('lenIn');
+    const lenOut = document.getElementById('lenOut');
+    const railsInp = document.getElementById('rails');
+    const visual = document.getElementById('visual');
+    const status = document.getElementById('status');
+    const clearBtn = document.getElementById('clearBtn');
+    const downloadOut = document.getElementById('downloadOut');
+
+    function currentMode(){
+      return document.querySelector('input[name="mode"]:checked').value;
+    }
+
+    function updateStats(){
+      lenIn.textContent = inputText.value.length;
+      lenOut.textContent = outputText.value.length;
+    }
+
+    processBtn.addEventListener('click', ()=>{
+      const rails = Math.max(2, Math.min(50, parseInt(railsInp.value)||3));
+      railsInp.value = rails;
+      const mode = currentMode();
+      const raw = inputText.value;
+      if (!raw) { status.textContent = 'Enter input text first'; return; }
+
+      status.textContent = 'Processing...';
+      setTimeout(()=>{
+        if (mode === 'encrypt'){
+          const cipher = railFenceEncrypt(raw, rails);
+          outputText.value = cipher;
+          visual.textContent = makeVisualization(raw, rails);
+          status.textContent = 'Encrypted ✔';
+        } else {
+          const plain = railFenceDecrypt(raw, rails);
+          outputText.value = plain;
+          visual.textContent = makeVisualization(plain, rails);
+          status.textContent = 'Decrypted ✔';
+        }
+        updateStats();
+      }, 8);
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      inputText.value=''; outputText.value=''; visual.textContent=''; updateStats(); status.textContent='Cleared';
+    });
+
+    copyOut.addEventListener('click', async ()=>{
+      try{
+        await navigator.clipboard.writeText(outputText.value);
+        status.textContent = 'Copied to clipboard';
+      }catch(e){
+        status.textContent = 'Copy failed';
+      }
+    });
+
+    downloadOut.addEventListener('click', ()=>{
+      const blob = new Blob([outputText.value], {type:'text/plain'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'railfence_output.txt';
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    inputText.addEventListener('input', ()=>{ updateStats(); status.textContent='Ready'; });
+    railsInp.addEventListener('change', ()=>{ status.textContent='Ready'; });
+
+    inputText.value = 'HELLO WORLD';
+    railsInp.value = 3;
+    updateStats();
+  </script>
+</body>
+</html>
